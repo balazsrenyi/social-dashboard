@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HVG Social KPI Dashboard (koncepció)</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --surface-1:      #fcfcfb;
+    --surface-2:      #f9f9f7;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --grid:           #e1e0d9;
+    --border:         rgba(11,11,11,0.10);
+    --series-1:       #2a78d6; /* blue    - Facebook / HVG */
+    --series-2:       #eb6834; /* orange  - Instagram / Telex */
+    --series-3:       #1baf7a; /* aqua    - TikTok / 444 */
+    --series-4:       #eda100; /* yellow  - YouTube / Portfolio */
+    --series-8:       #e34948; /* red, accent chip csak a YouTube fülön, márka-felismerhetőség miatt */
+    --good:           #006300;
+    --good-dark:      #0ca30c;
+    --warning:        #fab219;
+    --critical:       #d03b3b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --surface-1:      #1a1a19;
+      --surface-2:      #0d0d0d;
+      --text-primary:   #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted:     #898781;
+      --grid:           #2c2c2a;
+      --border:         rgba(255,255,255,0.10);
+      --series-1:       #3987e5;
+      --series-2:       #d95926;
+      --series-3:       #199e70;
+      --series-4:       #c98500;
+      --series-8:       #e66767;
+      --good:           #0ca30c;
+      --critical:       #e66767;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface-1:      #1a1a19;
+    --surface-2:      #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --grid:           #2c2c2a;
+    --border:         rgba(255,255,255,0.10);
+    --series-1:       #3987e5;
+    --series-2:       #d95926;
+    --series-3:       #199e70;
+    --series-4:       #c98500;
+    --series-8:       #e66767;
+    --good:           #0ca30c;
+    --critical:       #e66767;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-2); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .viz-root { background: var(--surface-2); color: var(--text-primary); padding: 28px 20px 60px; }
+  .wrap { max-width: 1220px; margin: 0 auto; }
+
+  header.dash-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .subtitle { color: var(--text-secondary); font-size: 14px; margin: 0; }
+  .badge-demo { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--text-secondary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; margin-top: 6px; }
+  .head-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .theme-toggle { font-size: 12px; color: var(--text-secondary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+
+  /* period filter */
+  .period-bar { display: flex; align-items: center; gap: 10px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; flex-wrap: wrap; }
+  .period-bar label { font-size: 12.5px; color: var(--text-secondary); font-weight: 600; }
+  .period-bar select { font-size: 13px; font-family: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); }
+  .period-current { font-size: 12.5px; color: var(--text-secondary); }
+  .period-current b { color: var(--text-primary); }
+  .period-note { font-size: 11.5px; color: var(--text-muted); margin-left: auto; }
+
+  /* legend */
+  .legend-row { display: flex; flex-wrap: wrap; gap: 14px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: 12.5px; color: var(--text-secondary); }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .dot.ok { background: var(--good-dark, var(--good)); }
+  .dot.warn { background: var(--warning); }
+  .dot.no { background: var(--critical); }
+
+  /* callout */
+  .callout { display: flex; gap: 10px; align-items: flex-start; background: var(--surface-1); border: 1px solid var(--border); border-left: 3px solid var(--warning); border-radius: 10px; padding: 12px 14px; margin-bottom: 22px; font-size: 12.5px; color: var(--text-secondary); }
+  .callout b { color: var(--text-primary); }
+  .callout a { color: var(--text-secondary); }
+
+  /* stat tiles */
+  .stat-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 26px; }
+  .stat-tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .stat-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .stat-value { font-size: 22px; font-weight: 650; }
+  .stat-delta { font-size: 12px; margin-top: 4px; font-weight: 600; display:flex; align-items:center; gap:4px; }
+  .stat-delta.up { color: var(--good-dark, var(--good)); }
+  .stat-delta.down { color: var(--critical); }
+  .stat-delta.neutral { color: var(--text-muted); font-weight: 500; }
+
+  /* tabs */
+  .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+  .tab-btn { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); font-size: 13.5px; font-weight: 600; padding: 8px 16px; border-radius: 999px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+  .tab-btn .chip { width: 9px; height: 9px; border-radius: 50%; }
+  .tab-btn[aria-selected="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+
+  section.platform-panel { display: none; }
+  section.platform-panel.active { display: block; }
+
+  .panel-head { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 0 14px; flex-wrap: wrap; gap: 6px; }
+  .panel-head h2 { font-size: 17px; margin: 0; }
+  .panel-head .panel-meta { font-size: 12.5px; color: var(--text-secondary); }
+
+  .format-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-bottom: 30px; }
+  .format-card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px 16px; }
+  .format-card-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .format-name { font-size: 14.5px; font-weight: 650; }
+  .format-count { font-size: 12px; color: var(--text-secondary); }
+
+  .metric-block { border-top: 1px solid var(--grid); padding-top: 9px; margin-top: 9px; }
+  .metric-block:first-of-type { border-top: none; margin-top: 0; padding-top: 0; }
+  .metric-block-title { font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: var(--text-muted); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+
+  .metric-cols-head { display: grid; grid-template-columns: 1fr 96px 78px; column-gap: 8px; font-size: 10px; text-transform: uppercase; letter-spacing: .02em; color: var(--text-muted); padding: 0 0 3px; }
+  .metric-cols-head span:nth-child(2), .metric-cols-head span:nth-child(3) { text-align: right; }
+
+  .metric-line { display: grid; grid-template-columns: 1fr 96px 78px; column-gap: 8px; align-items: baseline; padding: 3px 0; font-size: 13px; }
+  .metric-line .k { color: var(--text-secondary); }
+  .metric-line .total { text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; }
+  .metric-line .avg { text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; color: var(--text-primary); }
+  .metric-line .delta { display: block; font-size: 10.5px; font-weight: 600; }
+  .metric-line .delta.up { color: var(--good-dark, var(--good)); }
+  .metric-line .delta.down { color: var(--critical); }
+  .metric-line .delta.flat { color: var(--text-muted); font-weight: 500; }
+  .metric-line .na { grid-column: 2 / span 2; text-align: right; color: var(--text-muted); font-style: italic; font-weight: 400; }
+
+  .video-block .metric-block-title { color: var(--series-1); }
+
+  /* followers */
+  .followers-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px,1fr)); gap: 12px; margin-bottom: 30px; }
+  .follower-card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .follower-card .plat { font-size: 12px; color: var(--text-secondary); display:flex; align-items:center; gap:6px; margin-bottom:6px;}
+  .follower-card .count { font-size: 20px; font-weight: 650; }
+  .follower-card .delta-row { display:flex; align-items:baseline; gap:8px; margin-top:2px; flex-wrap:wrap; }
+  .follower-card .delta { font-size: 12.5px; font-weight: 600; }
+  .follower-card .delta.up { color: var(--good-dark, var(--good)); }
+  .follower-card .prev { font-size: 11.5px; color: var(--text-muted); }
+  svg.spark { display: block; margin-top: 8px; }
+
+  /* benchmark */
+  .benchmark-card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 30px; }
+  .bench-note { display:flex; gap:8px; align-items:flex-start; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 16px; }
+  .bench-chart { display: grid; grid-template-columns: 110px 1fr 90px; row-gap: 10px; column-gap: 10px; align-items: center; font-size: 13px; }
+  .bench-chart .label { font-weight: 600; }
+  .bench-track { background: var(--grid); border-radius: 5px; height: 14px; position: relative; overflow: hidden; }
+  .bench-fill { height: 100%; border-radius: 5px; }
+  .bench-val { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+  .bench-legend { display: flex; gap: 16px; margin-top: 14px; font-size: 12px; color: var(--text-secondary); flex-wrap: wrap;}
+  .bench-legend span { display:flex; align-items:center; gap:6px; }
+  .bench-legend .sw { width: 10px; height: 10px; border-radius: 2px; }
+
+  /* top & flop poszt szintű nézet */
+  .topflop-controls { display: flex; gap: 10px 18px; align-items: center; flex-wrap: wrap; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-bottom: 18px; }
+  .topflop-controls label { font-size: 12.5px; color: var(--text-secondary); font-weight: 600; }
+  .topflop-controls select { font-size: 13px; font-family: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); }
+
+  .rank-section { margin-bottom: 22px; }
+  .rank-section h3 { font-size: 14.5px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  .rank-table { width: 100%; border-collapse: collapse; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .rank-table th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .02em; color: var(--text-muted); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); }
+  .rank-table td { padding: 8px 10px; font-size: 13px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+  .rank-table tr:last-child td { border-bottom: none; }
+  .rank-table th.num, .rank-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .rank-row-top td:first-child { border-left: 3px solid var(--good-dark, var(--good)); }
+  .rank-row-bottom td:first-child { border-left: 3px solid var(--critical); }
+  .plat-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+  .format-pill { font-size: 11px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; color: var(--text-secondary); white-space: nowrap; }
+  .rank-title { max-width: 300px; }
+  .meter-track { background: var(--grid); border-radius: 4px; height: 8px; width: 70px; overflow: hidden; display: inline-block; vertical-align: middle; }
+  .meter-fill { height: 100%; background: var(--series-1); border-radius: 4px; }
+  .rank-insight { font-size: 12.5px; color: var(--text-secondary); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-top: 10px; }
+
+  footer.glossary { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; font-size: 13px; color: var(--text-secondary); line-height: 1.55; }
+  footer.glossary h3 { font-size: 14px; color: var(--text-primary); margin: 0 0 8px; }
+  footer.glossary h3:not(:first-child) { margin-top: 18px; }
+  footer.glossary dt { font-weight: 650; color: var(--text-primary); }
+  footer.glossary dd { margin: 0 0 8px; }
+  footer.glossary ul { margin: 6px 0 0; padding-left: 18px; }
+  footer.glossary a { color: var(--text-secondary); }
+
+  @media (max-width: 900px) {
+    .stat-row { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 520px) {
+    .stat-row { grid-template-columns: 1fr; }
+    .bench-chart { grid-template-columns: 90px 1fr 70px; }
+    .metric-line, .metric-cols-head { grid-template-columns: 1fr 80px 64px; }
+  }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <div class="wrap">
+
+    <header class="dash-head">
+      <div>
+        <h1>HVG Social KPI Dashboard</h1>
+        <p class="subtitle">Heti operatív nézet &middot; <span id="periodSubtitle">2026. augusztus 10&#8211;16.</span> &middot; Facebook, Instagram, TikTok, YouTube</p>
+        <span class="badge-demo">Koncepció · minta adatokkal</span>
+      </div>
+      <div class="head-controls">
+        <button class="theme-toggle" id="themeToggle" type="button">Sötét mód</button>
+      </div>
+    </header>
+
+    <div class="period-bar">
+      <label for="periodSelect">Időszak</label>
+      <select id="periodSelect">
+        <option value="thisWeek" selected>Ez a hét (aug. 10&#8211;16.)</option>
+        <option value="lastWeek">Előző hét (aug. 3&#8211;9.)</option>
+        <option value="4weeks">Elmúlt 4 hét (júl. 20 &#8211; aug. 16.)</option>
+      </select>
+      <label for="accountSelect">Fiók</label>
+      <select id="accountSelect">
+        <option value="all" selected>Összes fiók együtt</option>
+        <option value="hvg">HVG (fő oldal)</option>
+        <option value="pulzus">HVG Pulzus</option>
+        <option value="tech">HVG Tech</option>
+        <option value="kult">HVG Kult</option>
+        <option value="konyvek">HVG Könyvek</option>
+      </select>
+      <span class="period-current">Jelenleg nézve: <b id="periodCurrent">Ez a hét, 2026.08.10&#8211;16. &middot; Összes fiók együtt</b></span>
+      <span class="period-note">A Δ minden mutatónál mindig az előző azonos hosszúságú időszakhoz képest értendő. Az Időszak és a Fiók szűrő ebben a koncepcióban egyenként mutat mintaadatot, nem kombinálva, éles verzióban élő adatból bármely kombináció számolódna.</span>
+    </div>
+
+    <div class="legend-row">
+      <div class="legend-item"><span class="dot ok"></span> jelenleg natív eszközből (Meta Business Suite / TikTok Analytics / YouTube Studio) közvetlenül kinyerhető</div>
+      <div class="legend-item"><span class="dot warn"></span> csak közvetve, korlátozottan, vagy csak account szinten mérhető natívan</div>
+      <div class="legend-item"><span class="dot no"></span> natívan jelenleg nem elérhető, külön eszköz vagy manuális megoldás kell hozzá</div>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat-tile">
+        <div class="stat-label">Összes poszt a héten</div>
+        <div class="stat-value" id="statPosts">183</div>
+        <div class="stat-delta neutral" id="statPostsDelta">előző hét: 176</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-label">Összes elérés</div>
+        <div class="stat-value" id="statReach">2,71M</div>
+        <div class="stat-delta up" id="statReachDelta">&#9650; 8% előző héthez</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-label">Átlagos engagement rate</div>
+        <div class="stat-value" id="statER">3,9%</div>
+        <div class="stat-delta up" id="statERDelta">&#9650; 0,3 pont előző héthez</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-label">Nettó követő növekedés</div>
+        <div class="stat-value" id="statFollowers">+2 200</div>
+        <div class="stat-delta neutral" id="statFollowersDelta">előző hét: +1 890</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-label">A hét legjobb formátuma</div>
+        <div class="stat-value" style="font-size:16px;" id="statBest">IG Reels</div>
+        <div class="stat-delta neutral" id="statBestSub">5,2% ER, 1,45M megtekintés</div>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Nézet választó">
+      <button class="tab-btn" role="tab" aria-selected="true" data-panel="topflop"><span class="chip" style="background:var(--good-dark)"></span>Top &amp; Flop tartalmak</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-panel="facebook"><span class="chip" style="background:var(--series-1)"></span>Facebook</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-panel="instagram"><span class="chip" style="background:var(--series-2)"></span>Instagram</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-panel="tiktok"><span class="chip" style="background:var(--series-3)"></span>TikTok</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-panel="youtube"><span class="chip" style="background:var(--series-8)"></span>YouTube</button>
+    </div>
+
+    <!-- TOP & FLOP: poszt szintű teljesítmény, minden platformon együtt -->
+    <section class="platform-panel active" id="topflop">
+      <div class="panel-head">
+        <h2>Top &amp; Flop tartalmak <span style="font-weight:400; font-size:13px; color:var(--text-secondary);">poszt / story / videó szinten, minden platformon együtt</span></h2>
+        <span class="panel-meta">Ez a hét, 2026.08.10&#8211;16.</span>
+      </div>
+
+      <div class="topflop-controls">
+        <label for="rankMetric">Rangsorolás alapja</label>
+        <select id="rankMetric">
+          <option value="reach" selected>Elérés</option>
+          <option value="er">Engagement rate</option>
+          <option value="interactions">Interakció (db)</option>
+        </select>
+        <label for="rankPlatform">Platform</label>
+        <select id="rankPlatform">
+          <option value="all" selected>Összes platform</option>
+          <option value="facebook">Facebook</option>
+          <option value="instagram">Instagram</option>
+          <option value="tiktok">TikTok</option>
+          <option value="youtube">YouTube</option>
+        </select>
+      </div>
+
+      <div class="rank-section">
+        <h3><span class="dot ok"></span>Top 8 poszt a héten</h3>
+        <table class="rank-table">
+          <thead><tr><th>#</th><th>Platform</th><th>Formátum</th><th>Tartalom</th><th class="num">Elérés</th><th class="num">ER</th><th class="num">Interakció</th><th>Viszonyítva a legjobbhoz</th></tr></thead>
+          <tbody id="topTableBody"></tbody>
+        </table>
+        <p class="rank-insight">A hét legjobban teljesítő tartalmai túlnyomó többségben videó alapú formátumok (Reels, TikTok, Shorts), és jellemzően konkrét számot vagy listát ígérő, kíváncsiságot keltő címmel rendelkeztek. Ez egy hasznos minta a jövőbeli tartalomtervezéshez.</p>
+      </div>
+
+      <div class="rank-section">
+        <h3><span class="dot no"></span>5 leggyengébb poszt a héten</h3>
+        <table class="rank-table">
+          <thead><tr><th>#</th><th>Platform</th><th>Formátum</th><th>Tartalom</th><th class="num">Elérés</th><th class="num">ER</th><th class="num">Interakció</th><th>Viszonyítva a legjobbhoz</th></tr></thead>
+          <tbody id="bottomTableBody"></tbody>
+        </table>
+        <p class="rank-insight">A leggyengébb tartalmak túlnyomórészt rutinszerű linkmegosztások vagy kontextus nélküli, kép/videó nélküli story-k voltak, egyikben sem volt konkrét hook a szövegben.</p>
+      </div>
+
+      <p style="font-size:11.5px; color:var(--text-muted); margin: 4px 0 0;">Ez a lista most csak egy 19 posztos mintát mutat a heti kb. 183 poszt közül, hogy ne legyen áttekinthetetlen, a valós verzióban ez a teljes heti mennyiségre vonatkozna, exportálható vagy tovább szűrhető listával. Javasolt, hogy valaki hetente 2&#8211;3 mondatban kézzel is összegezze a fenti két doboz tanulságát, ez pótolná azt a rendszeres heti visszanézést, ami korábban hiányzott.</p>
+    </section>
+
+    <!-- FACEBOOK -->
+    <section class="platform-panel" id="facebook">
+      <div class="panel-head">
+        <h2>Facebook &middot; formátum szerinti bontás</h2>
+        <span class="panel-meta">5 formátum &middot; 90 poszt a héten</span>
+      </div>
+      <p class="account-scope-note" id="fbAccountNote" style="display:none; font-size:12px; color:var(--text-secondary); background:var(--surface-1); border:1px solid var(--border); border-left:3px solid var(--warning); border-radius:8px; padding:8px 12px; margin:0 0 14px;">A fiók szűrőben most nem a HVG fő oldal van kiválasztva. Ez a formátum szerinti bontás ebben a koncepcióban csak a HVG fő oldalra van feltöltve mintaadattal, éles verzióban minden fiókhoz (Pulzus, Tech, Kult, Könyvek) saját formátum bontás tartozna.</p>
+      <div class="format-grid">
+
+        <div class="format-card">
+          <div class="format-card-head"><span class="format-name">Linkposzt (kép)</span><span class="format-count">42 poszt</span></div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Láthatóság</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Elérés</span><span class="total">380 000<span class="delta up">&#9650; 6%</span></span><span class="avg">9 050</span></div>
+            <div class="metric-line"><span class="k">Megjelenés</span><span class="total">512 000<span class="delta up">&#9650; 4%</span></span><span class="avg">12 190</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Engagement</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Interakció (like/komment/megosztás)</span><span class="total">6 800<span class="delta down">&#9660; 3%</span></span><span class="avg">162</span></div>
+            <div class="metric-line"><span class="k">Engagement rate</span><span class="total">1,8%<span class="delta flat">&#8212; 0,0 pont</span></span><span class="avg">&nbsp;</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Forgalomterelés</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Link kattintás</span><span class="total">9 400<span class="delta up">&#9650; 2%</span></span><span class="avg">224</span></div>
+            <div class="metric-line"><span class="k">Egyéb kattintás</span><span class="total">1 100<span class="delta flat">&#8212; 0%</span></span><span class="avg">26</span></div>
+            <div class="metric-line"><span class="k">Kattintási arány (CTR)</span><span class="total">1,8%</span><span class="avg">&nbsp;</span></div>
+          </div>
+        </div>
+
+        <div class="format-card">
+          <div class="format-card-head"><span class="format-name">Carousel (kép)</span><span class="format-count">6 poszt</span></div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Láthatóság</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Elérés</span><span class="total">61 000<span class="delta up">&#9650; 12%</span></span><span class="avg">10 166</span></div>
+            <div class="metric-line"><span class="k">Megjelenés</span><span class="total">78 000<span class="delta up">&#9650; 9%</span></span><span class="avg">13 000</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Engagement</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Interakció</span><span class="total">1 450<span class="delta up">&#9650; 18%</span></span><span class="avg">242</span></div>
+            <div class="metric-line"><span class="k">Engagement rate</span><span class="total">2,4%<span class="delta up">&#9650; 0,2 pont</span></span><span class="avg">&nbsp;</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Forgalomterelés</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Link kattintás</span><span class="total">1 900<span class="delta up">&#9650; 5%</span></span><span class="avg">317</span></div>
+            <div class="metric-line"><span class="k">Egyéb kattintás</span><span class="total">210<span class="delta flat">&#8212; 1%</span></span><span class="avg">35</span></div>
+            <div class="metric-line"><span class="k">CTR</span><span class="total">2,4%</span><span class="avg">&nbsp;</span></div>
+          </div>
+        </div>
+
+        <div class="format-card">
+          <div class="format-card-head"><span class="format-name">Natív videó</span><span class="format-count">8 poszt</span></div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Láthatóság</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Elérés</span><span class="total">95 000<span class="delta down">&#9660; 5%</span></span><span class="avg">11 875</span></div>
+            <div class="metric-line"><span class="k">Megjelenés</span><span class="total">125 000<span class="delta down">&#9660; 3%</span></span><span class="avg">15 625</span></div>
+            <div class="metric-line"><span class="k">Megtekintés</span><span class="total">210 000<span class="delta up">&#9650; 4%</span></span><span class="avg">26 250</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Engagement</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Interakció</span><span class="total">3 200<span class="delta up">&#9650; 9%</span></span><span class="avg">400</span></div>
+            <div class="metric-line"><span class="k">Engagement rate</span><span class="total">3,4%<span class="delta up">&#9650; 0,4 pont</span></span><span class="avg">&nbsp;</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot warn"></span>Forgalomterelés</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Link kattintás (leírásban)</span><span class="total">350<span class="delta flat">&#8212; 1%</span></span><span class="avg">44</span></div>
+            <div class="metric-line"><span class="k">Egyéb kattintás</span><span class="total">90</span><span class="avg">11</span></div>
+          </div>
+          <div class="metric-block video-block"><div class="metric-block-title"><span class="dot ok"></span>Videó nézettségi mélység</div>
+            <div class="metric-line"><span class="k">Átlagos nézési idő</span><span class="total">8 mp</span><span class="avg">&nbsp;</span></div>
+            <div class="metric-line"><span class="k">Completion rate (15mp+)</span><span class="total">22%</span><span class="avg">&nbsp;</span></div>
+          </div>
+        </div>
+
+        <div class="format-card">
+          <div class="format-card-head"><span class="format-name">Reels</span><span class="format-count">14 poszt</span></div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Láthatóság</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Elérés</span><span class="total">240 000<span class="delta up">&#9650; 21%</span></span><span class="avg">17 142</span></div>
+            <div class="metric-line"><span class="k">Megjelenés</span><span class="total">310 000<span class="delta up">&#9650; 17%</span></span><span class="avg">22 142</span></div>
+            <div class="metric-line"><span class="k">Megtekintés</span><span class="total">680 000<span class="delta up">&#9650; 25%</span></span><span class="avg">48 571</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Engagement</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Interakció</span><span class="total">9 800<span class="delta up">&#9650; 15%</span></span><span class="avg">700</span></div>
+            <div class="metric-line"><span class="k">Engagement rate</span><span class="total">4,1%<span class="delta flat">&#8212; 0,1 pont</span></span><span class="avg">&nbsp;</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot warn"></span>Forgalomterelés</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Link kattintás (bio)</span><span class="total">120</span><span class="avg">9</span></div>
+            <div class="metric-line"><span class="k">Egyéb kattintás</span><span class="total">340<span class="delta up">&#9650; 6%</span></span><span class="avg">24</span></div>
+          </div>
+          <div class="metric-block video-block"><div class="metric-block-title"><span class="dot ok"></span>Videó nézettségi mélység</div>
+            <div class="metric-line"><span class="k">Átlagos nézési idő</span><span class="total">6 mp</span><span class="avg">&nbsp;</span></div>
+            <div class="metric-line"><span class="k">Completion rate</span><span class="total">31%</span><span class="avg">&nbsp;</span></div>
+          </div>
+        </div>
+
+        <div class="format-card">
+          <div class="format-card-head"><span class="format-name">Story</span><span class="format-count">20 poszt</span></div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot warn"></span>Láthatóság</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Elérés</span><span class="total">85 000<span class="delta down">&#9660; 2%</span></span><span class="avg">4 250</span></div>
+            <div class="metric-line"><span class="k">Megjelenés</span><span class="total">110 000</span><span class="avg">5 500</span></div>
+            <div class="metric-line"><span class="k">Megtekintés</span><span class="total">98 000</span><span class="avg">4 900</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Engagement</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Interakció (válasz, reakció)</span><span class="total">410</span><span class="avg">20</span></div>
+            <div class="metric-line"><span class="k">Engagement rate</span><span class="total">0,5%</span><span class="avg">&nbsp;</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Forgalomterelés</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Link kattintás (swipe up)</span><span class="total">610</span><span class="avg">30</span></div>
+            <div class="metric-line"><span class="k">CTR</span><span class="total">0,7%</span><span class="avg">&nbsp;</span></div>
+          </div>
+          <p style="font-size:11.5px; color:var(--text-muted); margin: 8px 0 0;">A story adatokat a 24 órás lejárat előtt kell rögzíteni, utána a platform már nem adja vissza a teljes nézettségi adatot.</p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- INSTAGRAM -->
+    <section class="platform-panel" id="instagram">
+      <div class="panel-head">
+        <h2>Instagram &middot; formátum szerinti bontás</h2>
+        <span class="panel-meta">4 formátum &middot; 80 poszt a héten</span>
+      </div>
+      <p class="account-scope-note" id="igAccountNote" style="display:none; font-size:12px; color:var(--text-secondary); background:var(--surface-1); border:1px solid var(--border); border-left:3px solid var(--warning); border-radius:8px; padding:8px 12px; margin:0 0 14px;">A fiók szűrőben most nem a HVG fő oldal van kiválasztva. Ez a formátum szerinti bontás ebben a koncepcióban csak a HVG fő oldalra van feltöltve mintaadattal, éles verzióban minden fiókhoz (Pulzus, Tech, Kult, Könyvek) saját formátum bontás tartozna.</p>
+      <div class="format-grid">
+
+        <div class="format-card">
+          <div class="format-card-head"><span class="format-name">Feed kép</span><span class="format-count">18 poszt</span></div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Láthatóság</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Elérés</span><span class="total">150 000<span class="delta up">&#9650; 3%</span></span><span class="avg">8 333</span></div>
+            <div class="metric-line"><span class="k">Megtekintés (views)</span><span class="total">190 000<span class="delta up">&#9650; 5%</span></span><span class="avg">10 555</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Engagement</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Interakció (like/komment/megosztás)</span><span class="total">4 700<span class="delta up">&#9650; 7%</span></span><span class="avg">261</span></div>
+            <div class="metric-line"><span class="k">Mentés (saves)</span><span class="total">700<span class="delta up">&#9650; 11%</span></span><span class="avg">39</span></div>
+            <div class="metric-line"><span class="k">Engagement rate</span><span class="total">3,6%<span class="delta up">&#9650; 0,2 pont</span></span><span class="avg">&nbsp;</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot no"></span>Forgalomterelés</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Link kattintás</span><span class="na">nincs kattintható link feed posztban</span></div>
+            <div class="metric-line"><span class="k">Profillátogatás</span><span class="total">1 200</span><span class="avg">66</span></div>
+          </div>
+        </div>
+
+        <div class="format-card">
+          <div class="format-card-head"><span class="format-name">Carousel</span><span class="format-count">10 poszt</span></div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Láthatóság</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Elérés</span><span class="total">130 000<span class="delta up">&#9650; 9%</span></span><span class="avg">13 000</span></div>
+            <div class="metric-line"><span class="k">Megtekintés (views)</span><span class="total">160 000<span class="delta up">&#9650; 10%</span></span><span class="avg">16 000</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Engagement</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Interakció</span><span class="total">5 800<span class="delta up">&#9650; 11%</span></span><span class="avg">580</span></div>
+            <div class="metric-line"><span class="k">Mentés (saves)</span><span class="total">1 100<span class="delta up">&#9650; 14%</span></span><span class="avg">110</span></div>
+            <div class="metric-line"><span class="k">Engagement rate</span><span class="total">5,3%<span class="delta up">&#9650; 0,5 pont</span></span><span class="avg">&nbsp;</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot no"></span>Forgalomterelés</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Link kattintás</span><span class="na">nincs kattintható link carouselben</span></div>
+            <div class="metric-line"><span class="k">Profillátogatás</span><span class="total">980</span><span class="avg">98</span></div>
+          </div>
+        </div>
+
+        <div class="format-card">
+          <div class="format-card-head"><span class="format-name">Reels</span><span class="format-count">22 poszt</span></div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Láthatóság</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Elérés</span><span class="total">540 000<span class="delta up">&#9650; 14%</span></span><span class="avg">24 545</span></div>
+            <div class="metric-line"><span class="k">Megtekintés (views)</span><span class="total">1 450 000<span class="delta up">&#9650; 19%</span></span><span class="avg">65 909</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Engagement</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Interakció</span><span class="total">23 900<span class="delta up">&#9650; 19%</span></span><span class="avg">1 086</span></div>
+            <div class="metric-line"><span class="k">Mentés (saves)</span><span class="total">4 100<span class="delta up">&#9650; 22%</span></span><span class="avg">186</span></div>
+            <div class="metric-line"><span class="k">Engagement rate</span><span class="total">5,2%<span class="delta up">&#9650; 0,3 pont</span></span><span class="avg">&nbsp;</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot warn"></span>Forgalomterelés</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Link kattintás</span><span class="na">csak bio linken keresztül</span></div>
+            <div class="metric-line"><span class="k">Profillátogatás</span><span class="total">3 400<span class="delta up">&#9650; 8%</span></span><span class="avg">154</span></div>
+          </div>
+          <div class="metric-block video-block"><div class="metric-block-title"><span class="dot ok"></span>Videó nézettségi mélység</div>
+            <div class="metric-line"><span class="k">Átlagos nézési idő</span><span class="total">9 mp</span><span class="avg">&nbsp;</span></div>
+            <div class="metric-line"><span class="k">Completion rate</span><span class="total">38%</span><span class="avg">&nbsp;</span></div>
+          </div>
+        </div>
+
+        <div class="format-card">
+          <div class="format-card-head"><span class="format-name">Story</span><span class="format-count">30 poszt</span></div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot warn"></span>Láthatóság</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Elérés</span><span class="total">98 000<span class="delta down">&#9660; 6%</span></span><span class="avg">3 266</span></div>
+            <div class="metric-line"><span class="k">Megtekintés</span><span class="total">110 000</span><span class="avg">3 666</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Engagement</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Interakció (válasz, reakció)</span><span class="total">1 050</span><span class="avg">35</span></div>
+            <div class="metric-line"><span class="k">Engagement rate</span><span class="total">1,1%</span><span class="avg">&nbsp;</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot warn"></span>Forgalomterelés</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Link kattintás (link sticker)</span><span class="total">890</span><span class="avg">30, csak ahol volt sticker</span></div>
+          </div>
+          <p style="font-size:11.5px; color:var(--text-muted); margin: 8px 0 0;">A story adatokat a 24 órás lejárat előtt kell rögzíteni, mert utána a platform már nem adja vissza a teljes nézettségi adatot.</p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- TIKTOK -->
+    <section class="platform-panel" id="tiktok">
+      <div class="panel-head">
+        <h2>TikTok &middot; formátum szerinti bontás</h2>
+        <span class="panel-meta">1 aktív formátum &middot; 9 poszt a héten</span>
+      </div>
+      <p class="account-scope-note" id="ttAccountNote" style="display:none; font-size:12px; color:var(--text-secondary); background:var(--surface-1); border:1px solid var(--border); border-left:3px solid var(--warning); border-radius:8px; padding:8px 12px; margin:0 0 14px;">A fiók szűrőben most nem a HVG fő oldal van kiválasztva. Ez a formátum szerinti bontás ebben a koncepcióban csak a HVG fő oldalra van feltöltve mintaadattal, éles verzióban minden fiókhoz (Pulzus, Tech, Kult, Könyvek) saját formátum bontás tartozna.</p>
+      <div class="format-grid">
+
+        <div class="format-card">
+          <div class="format-card-head"><span class="format-name">Videó</span><span class="format-count">9 poszt</span></div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Láthatóság</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Elérés (unique néző)</span><span class="total">210 000<span class="delta up">&#9650; 28%</span></span><span class="avg">23 333</span></div>
+            <div class="metric-line"><span class="k">Videómegtekintés</span><span class="total">480 000<span class="delta up">&#9650; 31%</span></span><span class="avg">53 333</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Engagement</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Interakció (like/komment/megosztás)</span><span class="total">14 200<span class="delta up">&#9650; 33%</span></span><span class="avg">1 577</span></div>
+            <div class="metric-line"><span class="k">Engagement rate</span><span class="total">6,8%<span class="delta up">&#9650; 0,6 pont</span></span><span class="avg">&nbsp;</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot no"></span>Forgalomterelés</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Link kattintás (poszt szinten)</span><span class="na">natívan nem mérhető poszt szinten</span></div>
+            <div class="metric-line"><span class="k">Bio-link kattintás (összesítve)</span><span class="na">csak külső eszközzel (pl. Bitly)</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Traffic forrás (honnan jött a néző)</div>
+            <div class="metric-line"><span class="k">For You / Következő / Profil / Keresés</span><span class="total">részletezve</span><span class="avg">&nbsp;</span></div>
+          </div>
+          <div class="metric-block video-block"><div class="metric-block-title"><span class="dot ok"></span>Videó nézettségi mélység</div>
+            <div class="metric-line"><span class="k">Átlagos nézési idő</span><span class="total">7 mp</span><span class="avg">&nbsp;</span></div>
+            <div class="metric-line"><span class="k">Teljesen végignézte (%)</span><span class="total">29%</span><span class="avg">&nbsp;</span></div>
+          </div>
+        </div>
+
+        <div class="format-card">
+          <div class="format-card-head"><span class="format-name">LIVE</span><span class="format-count">0 alkalom</span></div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot no"></span>Jelenleg nincs aktivitás</div>
+            <div class="metric-line"><span class="k">Formátum még nincs használatban</span><span class="na">nincs adat</span></div>
+          </div>
+        </div>
+
+        <div class="format-card">
+          <div class="format-card-head"><span class="format-name">Fiók szintű (nem poszt szintű)</span><span class="format-count">heti</span></div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot warn"></span>Csak account szinten mérhető</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>&nbsp;</span></div>
+            <div class="metric-line"><span class="k">Profilmegtekintés</span><span class="total">2 100<span class="delta up">&#9650; 19%</span></span><span class="avg">&nbsp;</span></div>
+          </div>
+          <p style="font-size:11.5px; color:var(--text-muted); margin: 8px 0 0;">Ellenőrizve: a TikTok natív analitikája nem ad poszt szintű link kattintást vagy profillátogatást szervezetlen (nem TikTok Shop) tartalomra, csak fiók szinten.</p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- YOUTUBE -->
+    <section class="platform-panel" id="youtube">
+      <div class="panel-head">
+        <h2>YouTube &middot; formátum szerinti bontás</h2>
+        <span class="panel-meta">2 formátum &middot; 9 poszt a héten</span>
+      </div>
+      <p class="account-scope-note" id="ytAccountNote" style="display:none; font-size:12px; color:var(--text-secondary); background:var(--surface-1); border:1px solid var(--border); border-left:3px solid var(--warning); border-radius:8px; padding:8px 12px; margin:0 0 14px;">A fiók szűrőben most nem a HVG fő oldal van kiválasztva. Ez a formátum szerinti bontás ebben a koncepcióban csak a HVG fő oldalra van feltöltve mintaadattal, éles verzióban minden fiókhoz (Pulzus, Tech, Kult, Könyvek) saját formátum bontás tartozna.</p>
+      <div class="format-grid">
+
+        <div class="format-card">
+          <div class="format-card-head"><span class="format-name">Hosszú videó</span><span class="format-count">3 poszt</span></div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Láthatóság</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Elérés (unique néző)</span><span class="total">40 000<span class="delta down">&#9660; 4%</span></span><span class="avg">13 333</span></div>
+            <div class="metric-line"><span class="k">Indexlap-megjelenés (thumbnail)</span><span class="total">95 000</span><span class="avg">31 666</span></div>
+            <div class="metric-line"><span class="k">Megtekintés</span><span class="total">18 500</span><span class="avg">6 166</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Engagement</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Interakció</span><span class="total">620<span class="delta up">&#9650; 2%</span></span><span class="avg">207</span></div>
+            <div class="metric-line"><span class="k">Engagement rate</span><span class="total">3,4%</span><span class="avg">&nbsp;</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot warn"></span>Forgalomterelés</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Kártya / leírás kattintás</span><span class="total">410</span><span class="avg">137</span></div>
+            <div class="metric-line"><span class="k">Feliratkozás a videóból</span><span class="total">25</span><span class="avg">8</span></div>
+          </div>
+          <div class="metric-block video-block"><div class="metric-block-title"><span class="dot ok"></span>Videó nézettségi mélység</div>
+            <div class="metric-line"><span class="k">Átlagos nézési idő</span><span class="total">4:10 perc</span><span class="avg">&nbsp;</span></div>
+            <div class="metric-line"><span class="k">Átlagos megtekintési arány</span><span class="total">38%</span><span class="avg">&nbsp;</span></div>
+            <div class="metric-line"><span class="k">Indexlap CTR (megjelenés&#8594;megtekintés)</span><span class="total">19,5%</span><span class="avg">&nbsp;</span></div>
+          </div>
+          <p style="font-size:11.5px; color:var(--text-muted); margin: 8px 0 0;">A kártya/leírás kattintás csak akkor mutat ténylegesen a hvg.hu-ra, ha a csatornán be van állítva külső link (Links funkció), ezt érdemes külön leellenőrizni.</p>
+        </div>
+
+        <div class="format-card">
+          <div class="format-card-head"><span class="format-name">Shorts</span><span class="format-count">6 poszt</span></div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Láthatóság</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Elérés</span><span class="total">85 000<span class="delta up">&#9650; 17%</span></span><span class="avg">14 166</span></div>
+            <div class="metric-line"><span class="k">Indexlap-megjelenés</span><span class="total">110 000</span><span class="avg">18 333</span></div>
+            <div class="metric-line"><span class="k">Megtekintés</span><span class="total">260 000<span class="delta up">&#9650; 21%</span></span><span class="avg">43 333</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot ok"></span>Engagement</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Interakció</span><span class="total">3 900<span class="delta up">&#9650; 22%</span></span><span class="avg">650</span></div>
+            <div class="metric-line"><span class="k">Engagement rate</span><span class="total">4,6%</span><span class="avg">&nbsp;</span></div>
+          </div>
+          <div class="metric-block"><div class="metric-block-title"><span class="dot no"></span>Forgalomterelés</div>
+            <div class="metric-cols-head"><span></span><span>Összesen</span><span>Átlag/poszt</span></div>
+            <div class="metric-line"><span class="k">Link kattintás</span><span class="na">Shorts leírásban nem kattintható ugyanúgy</span></div>
+            <div class="metric-line"><span class="k">Csatorna megtekintés</span><span class="total">780</span><span class="avg">130</span></div>
+          </div>
+          <div class="metric-block video-block"><div class="metric-block-title"><span class="dot ok"></span>Videó nézettségi mélység</div>
+            <div class="metric-line"><span class="k">Átlagos nézési idő</span><span class="total">0:14 mp</span><span class="avg">&nbsp;</span></div>
+            <div class="metric-line"><span class="k">Átlagos megtekintési arány</span><span class="total">52%</span><span class="avg">&nbsp;</span></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- FOLLOWERS -->
+    <h2 style="font-size:17px; margin: 6px 0 14px;">Követők és növekedés <span style="font-weight:400; font-size:13px; color:var(--text-secondary);">(platformszinten, nem formátumonként)</span></h2>
+    <div class="followers-grid">
+      <div class="follower-card">
+        <div class="plat"><span class="dot ok"></span>Facebook</div>
+        <div class="count">610 200 követő</div>
+        <div class="delta-row"><span class="delta up">&#9650; +320 a héten (+0,05%)</span><span class="prev">előző hét: +280</span></div>
+        <svg class="spark" width="100%" height="34" viewBox="0 0 200 34" preserveAspectRatio="none">
+          <polyline points="0,26 30,25 60,24 90,22 120,20 150,16 180,12 200,10" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="follower-card">
+        <div class="plat"><span class="dot ok"></span>Instagram</div>
+        <div class="count">95 400 követő</div>
+        <div class="delta-row"><span class="delta up">&#9650; +1 150 a héten (+1,2%)</span><span class="prev">előző hét: +990</span></div>
+        <svg class="spark" width="100%" height="34" viewBox="0 0 200 34" preserveAspectRatio="none">
+          <polyline points="0,28 30,24 60,22 90,17 120,15 150,10 180,7 200,4" fill="none" stroke="var(--series-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="follower-card">
+        <div class="plat"><span class="dot ok"></span>TikTok</div>
+        <div class="count">18 400 követő</div>
+        <div class="delta-row"><span class="delta up">&#9650; +640 a héten (+3,6%)</span><span class="prev">előző hét: +410</span></div>
+        <svg class="spark" width="100%" height="34" viewBox="0 0 200 34" preserveAspectRatio="none">
+          <polyline points="0,30 30,26 60,20 90,18 120,12 150,10 180,6 200,2" fill="none" stroke="var(--series-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="follower-card">
+        <div class="plat"><span class="dot ok"></span>YouTube</div>
+        <div class="count">42 000 feliratkozó</div>
+        <div class="delta-row"><span class="delta up">&#9650; +90 a héten (+0,2%)</span><span class="prev">előző hét: +95</span></div>
+        <svg class="spark" width="100%" height="34" viewBox="0 0 200 34" preserveAspectRatio="none">
+          <polyline points="0,20 30,20 60,19 90,20 120,18 150,17 180,15 200,14" fill="none" stroke="var(--series-8)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- BENCHMARK -->
+    <h2 style="font-size:17px; margin: 6px 0 14px;">Versenytárs benchmark <span style="font-weight:400; font-size:13px; color:var(--text-secondary);">(heti Facebook poszt szám és összes interakció, minta adat)</span></h2>
+    <div class="benchmark-card">
+      <div class="bench-note"><span class="dot no" style="margin-top:3px;"></span><span>Ehhez jelenleg nincs aktív adatforrás: a korábbi NewsWhip / Spike előfizetést a HVG lemondta. Az alábbi számok szemléltető minta adatok, a heti trend (Δ előző héthez) itt még nincs feltüntetve, mert nincs valós korábbi mérés. Éles működéshez versenytárs benchmark eszköz (pl. NewsWhip, Fanpage Karma, Social Insider) újbóli beszerzése vagy kézi mintavételezés szükséges.</span></div>
+      <div class="bench-chart">
+        <span class="label">HVG</span>
+        <div class="bench-track"><div class="bench-fill" style="width:21%; background:var(--series-1);"></div></div>
+        <span class="bench-val">45 000</span>
+
+        <span class="label">Telex</span>
+        <div class="bench-track"><div class="bench-fill" style="width:100%; background:var(--series-2);"></div></div>
+        <span class="bench-val">138 000</span>
+
+        <span class="label">444</span>
+        <div class="bench-track"><div class="bench-fill" style="width:70%; background:var(--series-3);"></div></div>
+        <span class="bench-val">96 000</span>
+
+        <span class="label">Portfolio</span>
+        <div class="bench-track"><div class="bench-fill" style="width:44%; background:var(--series-4);"></div></div>
+        <span class="bench-val">61 000</span>
+      </div>
+      <div class="bench-legend">
+        <span><span class="sw" style="background:var(--series-1)"></span>HVG: 210 poszt/hét</span>
+        <span><span class="sw" style="background:var(--series-2)"></span>Telex: 95 poszt/hét</span>
+        <span><span class="sw" style="background:var(--series-3)"></span>444: 130 poszt/hét</span>
+        <span><span class="sw" style="background:var(--series-4)"></span>Portfolio: 150 poszt/hét</span>
+      </div>
+      <p style="font-size:12.5px; color:var(--text-secondary); margin: 14px 0 0;">Amit ez szemléltet: a HVG a legtöbb posztot tolja ki, mégis a legalacsonyabb összesített interakciót éri el, ez egyezik a korábbi interjús visszajelzéssel, miszerint sok cikk megy ki, de az engagement nem éri el a versenytársak szintjét.</p>
+    </div>
+
+    <footer class="glossary">
+      <h3>Mit mutat ez a három (plusz kettő) blokk</h3>
+      <dl>
+        <dt>Láthatóság / Impact</dt>
+        <dd>Elérés, megjelenés és ahol értelmezhető, megtekintés, összesen és posztonkénti átlagban, mindkettő egyenrangúan feltüntetve, a heti változással együtt. Azt mutatja meg, hány emberhez jutott el a tartalom.</dd>
+        <dt>Engagement</dt>
+        <dd>Interakciók száma like, komment, megosztás (és ahol elérhető, mentés) bontásban, összesen és átlagolva, valamint az engagement rate, vagyis az interakciók száma osztva az eléréssel. Azt mutatja meg, mennyire reagált a közönség a tartalomra.</dd>
+        <dt>Forgalomterelés</dt>
+        <dd>Link kattintás és egyéb kattintás (profil, hashtag, stb.), valamint a kattintási arány (CTR), ahol ez natívan mérhető. Azt mutatja meg, mennyire tereli a social a forgalmat vissza a hvg.hu felé.</dd>
+        <dt>Videó nézettségi mélység (kiegészítés)</dt>
+        <dd>Videó formátumoknál önmagában a megtekintésszám félrevezető lehet, mert a legtöbb platform már 1&#8211;3 másodperc után lejátszásnak számolja a megtekintést. Az átlagos nézési idő és a completion rate ezt egészíti ki.</dd>
+        <dt>Követők és növekedés (kiegészítés)</dt>
+        <dd>A nettó követő változás és a növekedési ráta azt mutatja meg, ami a poszt szintű mutatókból nem derül ki: hosszú távon nő e a közönség, platformszinten.</dd>
+        <dt>Versenytárs benchmark (kiegészítés)</dt>
+        <dd>Önmagában egy mutató sem árulja el, hogy egy adott teljesítmény jó e vagy rossz, csak a versenytársakhoz viszonyítva derül ki. Eszköz jelenleg nincs hozzá.</dd>
+      </dl>
+
+      <div class="callout" style="margin: 4px 0 14px;">
+        <span class="dot warn" style="margin-top:3px;"></span>
+        <span><b>Fontos, ellenőrzött korlátozás:</b> a Meta és a TikTok mérési fogalmai a lenti három pontban leírtak szerint jelentősen változtak 2025&#8211;2026 folyamán, ezt mindenképp érdemes elolvasni, mielőtt bárki a fenti számokra éles riportot épít.</span>
+      </div>
+      <h3>Ellenőrzött korlátozások, amiket ez a verzió javított az előzőhöz képest</h3>
+      <ul>
+        <li><b>TikTok:</b> a natív TikTok analitika poszt szinten nem ad link kattintást és nem ad profillátogatást sem, ezek csak fiók szinten léteznek (Profilmegtekintés), ezért ezt a formátum kártyáról egy külön, fiók szintű blokkba került át, piros jelöléssel a poszt szintű mezőknél. Cserébe hozzáadva a natívan elérhető traffic forrás bontás (For You, Következő, Profil, Keresés), ami a felfedezhetőség minőségét mutatja.</li>
+        <li><b>Instagram és Facebook:</b> a Meta 2025 tavasza óta megszünteti a klasszikus &bdquo;impressions&rdquo; mutatót Instagramon egy egységes &bdquo;views&rdquo; mutató javára (ezt két független forrás is megerősítette), 2026 júniusában pedig a Facebook oldali reach és impressions mezőket is átalakította. A pontos, jelenleg érvényes mezőneveket a HVG saját Meta Business Suite fiókjában kell leellenőrizni, mert a harmadik féltől származó forrásaink (Sprout Social, Emplifi) sem egyeznek teljesen a részletekben.</li>
+        <li><b>YouTube:</b> az &bdquo;impressions&rdquo; ott valójában indexlap-megjelenés (hányszor jelent meg a videó indexlapja böngészés közben), fogalmilag más, mint a Facebook/Instagram megjelenés, ezért nem vethető össze közvetlenül velük egy összesített platformközi számban. A kártya/leírás kattintás csak akkor mutat a hvg.hu-ra, ha be van állítva a csatornán a külső link funkció.</li>
+      </ul>
+
+      <h3>Amit még érdemes lehet felvenni (nincs benne ebben a verzióban)</h3>
+      <ul>
+        <li>Negatív visszajelzés (poszt elrejtése, leiratkozás poszt után, jelentés), különösen Facebookon és Instagramon elérhető, jelzésértékű lehet a moderáció hiánya miatt.</li>
+        <li>Posztolási gyakoriság mint önálló hatékonysági mutató formátumonként, jelenleg csak a benchmark szekcióba van beépítve összesítve.</li>
+        <li>Social forgalom és előfizetővé válás közötti attribúció, amit a korábbi interjúk kifejezett hiányként említettek, de jelenleg nincs hozzá kiépített mérés.</li>
+        <li>Kommentek hangneme / moderációs várakozási idő, ami inkább minőségi, mint mennyiségi mutató, de a discovery-ben felmerült, hogy nincs moderáció.</li>
+      </ul>
+
+      <h3>Források, amiket ehhez az ellenőrzéshez használtunk</h3>
+      <p>A fenti korlátozásokat 2026 augusztusában, web keresés útján ellenőriztük, elsősorban közösségimédia-menedzsment eszközök (Sprout Social, Emplifi) dokumentációja és szakmai blogok alapján, mert a Meta saját súgóoldala nem volt közvetlenül elérhető ehhez az ellenőrzéshez. Ezek harmadik féltől származó, nem hivatalos platform-dokumentációk, ezért érdemes a HVG saját fiókjában is megerősíteni őket.</p>
+    </footer>
+
+  </div>
+</div>
+
+<script>
+  var tabs = document.querySelectorAll('.tab-btn');
+  var panels = document.querySelectorAll('.platform-panel');
+  tabs.forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      tabs.forEach(function(b) { b.setAttribute('aria-selected', 'false'); });
+      panels.forEach(function(p) { p.classList.remove('active'); });
+      btn.setAttribute('aria-selected', 'true');
+      document.getElementById(btn.dataset.panel).classList.add('active');
+    });
+  });
+
+  var themeToggle = document.getElementById('themeToggle');
+  var root = document.documentElement;
+  themeToggle.addEventListener('click', function() {
+    var current = root.getAttribute('data-theme');
+    if (current === 'dark') {
+      root.setAttribute('data-theme', 'light');
+      themeToggle.textContent = 'Sötét mód';
+    } else {
+      root.setAttribute('data-theme', 'dark');
+      themeToggle.textContent = 'Világos mód';
+    }
+  });
+
+  // Időszak szűrő: a felső öt összesítő csempét és a fejléc feliratát mozgatja,
+  // a formátum kártyák (alábbi táblák) ebben a koncepció verzióban nem számolódnak újra,
+  // éles verzióban ez élő adatforráshoz kötve minden cellát frissítene.
+  var periodData = {
+    thisWeek: {
+      subtitle: '2026. augusztus 10&#8211;16.',
+      current: 'Ez a hét, 2026.08.10&#8211;16.',
+      posts: '183', postsDelta: 'előző hét: 176',
+      reach: '2,71M', reachDelta: '&#9650; 8% előző héthez', reachClass: 'up',
+      er: '3,9%', erDelta: '&#9650; 0,3 pont előző héthez', erClass: 'up',
+      followers: '+2 200', followersDelta: 'előző hét: +1 890',
+      best: 'IG Reels', bestSub: '5,2% ER, 1,45M megtekintés'
+    },
+    lastWeek: {
+      subtitle: '2026. augusztus 3&#8211;9.',
+      current: 'Előző hét, 2026.08.03&#8211;09.',
+      posts: '176', postsDelta: 'azelőtti hét: 181',
+      reach: '2,51M', reachDelta: '&#9660; 3% az azelőtti héthez', reachClass: 'down',
+      er: '3,6%', erDelta: '&#9660; 0,2 pont az azelőtti héthez', erClass: 'down',
+      followers: '+1 890', followersDelta: 'azelőtti hét: +2 040',
+      best: 'FB Reels', bestSub: '4,4% ER, 590E megtekintés'
+    },
+    '4weeks': {
+      subtitle: '2026. július 20. &#8211; augusztus 16.',
+      current: 'Elmúlt 4 hét, 2026.07.20&#8211;08.16.',
+      posts: '712', postsDelta: 'előző 4 hét: 698',
+      reach: '10,4M', reachDelta: '&#9650; 6% az előző 4 héthez', reachClass: 'up',
+      er: '3,8%', erDelta: '&#9650; 0,1 pont az előző 4 héthez', erClass: 'up',
+      followers: '+8 100', followersDelta: 'előző 4 hét: +7 400',
+      best: 'IG Reels', bestSub: 'átlag 5,0% ER a 4 hétben'
+    }
+  };
+
+  var periodSelect = document.getElementById('periodSelect');
+  function applyPeriod(key) {
+    var d = periodData[key];
+    if (!d) return;
+    document.getElementById('periodSubtitle').innerHTML = d.subtitle;
+    document.getElementById('periodCurrent').innerHTML = d.current;
+    document.getElementById('statPosts').textContent = d.posts;
+    document.getElementById('statPostsDelta').textContent = d.postsDelta;
+    document.getElementById('statReach').textContent = d.reach;
+    var rd = document.getElementById('statReachDelta');
+    rd.innerHTML = d.reachDelta; rd.className = 'stat-delta ' + d.reachClass;
+    document.getElementById('statER').textContent = d.er;
+    var ed = document.getElementById('statERDelta');
+    ed.innerHTML = d.erDelta; ed.className = 'stat-delta ' + d.erClass;
+    document.getElementById('statFollowers').textContent = d.followers;
+    document.getElementById('statFollowersDelta').textContent = d.followersDelta;
+    document.getElementById('statBest').textContent = d.best;
+    document.getElementById('statBestSub').textContent = d.bestSub;
+  }
+  periodSelect.addEventListener('change', function() { applyPeriod(this.value); syncAccountSelectTo('all', false); });
+
+  // Fiók szűrő: HVG fő oldal és a négy alfiók
+  var accountMeta = {
+    all:     { label: 'Összes fiók együtt' },
+    hvg:     { label: 'HVG (fő oldal)' },
+    pulzus:  { label: 'HVG Pulzus' },
+    tech:    { label: 'HVG Tech' },
+    kult:    { label: 'HVG Kult' },
+    konyvek: { label: 'HVG Könyvek' }
+  };
+
+  var accountData = {
+    all: {
+      posts: '183', postsDelta: 'előző hét: 176',
+      reach: '2,71M', reachDelta: '&#9650; 8% előző héthez', reachClass: 'up',
+      er: '3,9%', erDelta: '&#9650; 0,3 pont előző héthez', erClass: 'up',
+      followers: '+2 200', followersDelta: 'előző hét: +1 890',
+      best: 'IG Reels', bestSub: '5,2% ER, 1,45M megtekintés'
+    },
+    hvg: {
+      posts: '150', postsDelta: 'a heti 183-ból a fő oldalé',
+      reach: '2,35M', reachDelta: '&#9650; 7% előző héthez', reachClass: 'up',
+      er: '3,7%', erDelta: '&#9650; 0,2 pont előző héthez', erClass: 'up',
+      followers: '+1 980', followersDelta: 'előző hét: +1 720',
+      best: 'IG Reels', bestSub: '5,2% ER, 1,45M megtekintés'
+    },
+    pulzus: {
+      posts: '19', postsDelta: 'önálló social csapat kezeli',
+      reach: '260 000', reachDelta: '&#9650; 11% előző héthez', reachClass: 'up',
+      er: '4,8%', erDelta: '&#9650; 0,4 pont előző héthez', erClass: 'up',
+      followers: '+140', followersDelta: 'előző hét: +95',
+      best: 'IG Reels', bestSub: '6,6% ER'
+    },
+    tech: {
+      posts: '7', postsDelta: 'kis csatorna, alacsony gyakoriság',
+      reach: '54 000', reachDelta: '&#9660; 4% előző héthez', reachClass: 'down',
+      er: '2,9%', erDelta: '&#8212; 0,1 pont előző héthez', erClass: 'flat',
+      followers: '+35', followersDelta: 'előző hét: +40',
+      best: 'IG Feed kép', bestSub: '3,3% ER'
+    },
+    kult: {
+      posts: '5', postsDelta: 'kis csatorna, alacsony gyakoriság',
+      reach: '38 000', reachDelta: '&#9650; 6% előző héthez', reachClass: 'up',
+      er: '3,1%', erDelta: '&#9650; 0,2 pont előző héthez', erClass: 'up',
+      followers: '+22', followersDelta: 'előző hét: +18',
+      best: 'IG Carousel', bestSub: '4,0% ER'
+    },
+    konyvek: {
+      posts: '2', postsDelta: 'nagyon alacsony gyakoriság',
+      reach: '9 500', reachDelta: 'nincs korábbi heti mérés', reachClass: 'neutral',
+      er: '2,2%', erDelta: 'nincs korábbi heti mérés', erClass: 'neutral',
+      followers: '+6', followersDelta: 'nincs korábbi heti mérés',
+      best: 'FB Carousel', bestSub: '2,6% ER'
+    }
+  };
+
+  var accountSelect = document.getElementById('accountSelect');
+
+  function refreshHeaderLabel() {
+    var p = periodData[periodSelect.value] || periodData.thisWeek;
+    var a = accountMeta[accountSelect.value] || accountMeta.all;
+    document.getElementById('periodSubtitle').innerHTML = p.subtitle + ' &middot; ' + a.label;
+    document.getElementById('periodCurrent').innerHTML = p.current + ' &middot; ' + a.label;
+  }
+
+  function applyAccount(key) {
+    var d = accountData[key];
+    if (!d) return;
+    document.getElementById('statPosts').textContent = d.posts;
+    document.getElementById('statPostsDelta').textContent = d.postsDelta;
+    document.getElementById('statReach').textContent = d.reach;
+    var rd = document.getElementById('statReachDelta');
+    rd.innerHTML = d.reachDelta; rd.className = 'stat-delta ' + d.reachClass;
+    document.getElementById('statER').textContent = d.er;
+    var ed = document.getElementById('statERDelta');
+    ed.innerHTML = d.erDelta; ed.className = 'stat-delta ' + d.erClass;
+    document.getElementById('statFollowers').textContent = d.followers;
+    document.getElementById('statFollowersDelta').textContent = d.followersDelta;
+    document.getElementById('statBest').textContent = d.best;
+    document.getElementById('statBestSub').textContent = d.bestSub;
+    refreshHeaderLabel();
+
+    var showNote = (key !== 'all' && key !== 'hvg');
+    ['fbAccountNote', 'igAccountNote', 'ttAccountNote', 'ytAccountNote'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.style.display = showNote ? 'block' : 'none';
+    });
+  }
+
+  // Ha az Időszak szűrő változik, a Fiók visszaáll "Összes fiók"-ra, mert csak a heti,
+  // összesített fiók adatokhoz van előre elkészítve minta a különböző időszakokra.
+  function syncAccountSelectTo(key, alsoApply) {
+    accountSelect.value = key;
+    if (alsoApply) applyAccount(key);
+    else refreshHeaderLabel();
+  }
+
+  accountSelect.addEventListener('change', function() {
+    periodSelect.value = 'thisWeek';
+    applyPeriod('thisWeek');
+    applyAccount(this.value);
+    renderTopFlop();
+  });
+
+  // Top & Flop: poszt szintű minta adatok (27 poszt, a hét reprezentatív mintája, HVG és a négy alfiók vegyesen)
+  var posts = [
+    {platform:'facebook', account:'hvg', label:'Facebook', color:'var(--series-1)', format:'Reels', title:'Videó: összeveszett a sofőr és a közterület-felügyelő egy budapesti parkolóhelyért', reach:62000, er:6.1, interactions:3782},
+    {platform:'facebook', account:'hvg', label:'Facebook', color:'var(--series-1)', format:'Linkposzt', title:'Megszólalt a miniszter: ez vár ránk ősszel', reach:38000, er:4.9, interactions:1862},
+    {platform:'facebook', account:'hvg', label:'Facebook', color:'var(--series-1)', format:'Carousel', title:'5 kép: így néz ki most a Duna a rekord alacsony vízállásnál', reach:24000, er:3.1, interactions:744},
+    {platform:'facebook', account:'hvg', label:'Facebook', color:'var(--series-1)', format:'Natív videó', title:'Helyszíni felvétel a hajnali tűzesetről a XIII. kerületben', reach:19500, er:2.9, interactions:566},
+    {platform:'facebook', account:'hvg', label:'Facebook', color:'var(--series-1)', format:'Linkposzt', title:'Ismét emelkedtek az élelmiszerárak, ezt mutatják az adatok', reach:11200, er:1.4, interactions:157},
+    {platform:'facebook', account:'hvg', label:'Facebook', color:'var(--series-1)', format:'Story', title:'Mai címlap', reach:1800, er:0.2, interactions:4},
+    {platform:'instagram', account:'hvg', label:'Instagram', color:'var(--series-2)', format:'Reels', title:'Mit tehetsz, ha elszáll a villany a melegben? 3 gyors tipp', reach:89000, er:7.8, interactions:6940},
+    {platform:'instagram', account:'hvg', label:'Instagram', color:'var(--series-2)', format:'Carousel', title:'5 dolog, amit tudnod kell az új adótörvényről', reach:41000, er:6.4, interactions:2624},
+    {platform:'instagram', account:'hvg', label:'Instagram', color:'var(--series-2)', format:'Reels', title:'Ilyen volt Budapest 100 éve, ugyanabból a szögből', reach:36500, er:5.2, interactions:1898},
+    {platform:'instagram', account:'hvg', label:'Instagram', color:'var(--series-2)', format:'Feed kép', title:'Idézet a mai vezércikkből', reach:8100, er:2.0, interactions:162},
+    {platform:'instagram', account:'hvg', label:'Instagram', color:'var(--series-2)', format:'Feed kép', title:'Szöveges grafika, kontextus nélkül kiragadott idézettel', reach:3100, er:0.8, interactions:25},
+    {platform:'instagram', account:'hvg', label:'Instagram', color:'var(--series-2)', format:'Story', title:'Linkmegosztás sticker nélkül', reach:2400, er:0.3, interactions:7},
+    {platform:'tiktok', account:'hvg', label:'TikTok', color:'var(--series-3)', format:'Videó', title:'3 dolog, amit nem tudtál a minimálbér-emelésről', reach:54000, er:9.2, interactions:4968},
+    {platform:'tiktok', account:'hvg', label:'TikTok', color:'var(--series-3)', format:'Videó', title:'Gyors magyarázat: mi történt ma a tőzsdén', reach:31000, er:6.0, interactions:1860},
+    {platform:'tiktok', account:'hvg', label:'TikTok', color:'var(--series-3)', format:'Videó', title:'Utcai interjú: tudod, mennyi a minimálbér?', reach:22000, er:4.4, interactions:968},
+    {platform:'youtube', account:'hvg', label:'YouTube', color:'var(--series-8)', format:'Shorts', title:'60 másodperc: mi történt ma a tőzsdén', reach:33000, er:6.0, interactions:1980},
+    {platform:'youtube', account:'hvg', label:'YouTube', color:'var(--series-8)', format:'Shorts', title:'Ezt üzente a kormányszóvivő a mai sajtótájékoztatón', reach:19800, er:4.1, interactions:812},
+    {platform:'youtube', account:'hvg', label:'YouTube', color:'var(--series-8)', format:'Hosszú videó', title:'Stúdióbeszélgetés: mit hoz az ősz a piacoknak', reach:12500, er:2.8, interactions:350},
+    {platform:'youtube', account:'hvg', label:'YouTube', color:'var(--series-8)', format:'Hosszú videó', title:'Régi felvétel újra feltöltve, cím és leírás nélkül', reach:2900, er:0.6, interactions:17},
+    {platform:'instagram', account:'pulzus', label:'Instagram', color:'var(--series-2)', format:'Reels', title:'5 perces reggeli rutin, amivel tényleg jobb lesz a napod', reach:31000, er:6.6, interactions:2046},
+    {platform:'facebook', account:'pulzus', label:'Facebook', color:'var(--series-1)', format:'Carousel', title:'6 jel, hogy ideje pihenőnapot tartani', reach:14500, er:4.2, interactions:609},
+    {platform:'tiktok', account:'pulzus', label:'TikTok', color:'var(--series-3)', format:'Videó', title:'Dietetikus válaszol: tényleg árt a cukor esténként?', reach:26000, er:5.8, interactions:1508},
+    {platform:'facebook', account:'tech', label:'Facebook', color:'var(--series-1)', format:'Linkposzt', title:'Itt az új okostelefon, amit érdemes megvárni', reach:9200, er:2.6, interactions:239},
+    {platform:'instagram', account:'tech', label:'Instagram', color:'var(--series-2)', format:'Feed kép', title:'Teszteltük: melyik fülhallgató éri meg jobban', reach:6100, er:3.3, interactions:201},
+    {platform:'instagram', account:'kult', label:'Instagram', color:'var(--series-2)', format:'Carousel', title:'5 könyvből készült film, amit ősszel érdemes megnézni', reach:12800, er:4.0, interactions:512},
+    {platform:'facebook', account:'kult', label:'Facebook', color:'var(--series-1)', format:'Natív videó', title:'Kulisszák mögött: interjú a Nemzeti Színház új rendezőjével', reach:8700, er:3.1, interactions:270},
+    {platform:'facebook', account:'konyvek', label:'Facebook', color:'var(--series-1)', format:'Carousel', title:'5 új könyv, amit ősszel érdemes beszerezni', reach:6400, er:2.6, interactions:166}
+  ];
+
+  function fmtNum(n) { return n.toLocaleString('hu-HU'); }
+
+  function renderRankTable(tbodyId, rows, metric, maxVal, isTop) {
+    var tbody = document.getElementById(tbodyId);
+    tbody.innerHTML = '';
+    rows.forEach(function(p, i) {
+      var tr = document.createElement('tr');
+      tr.className = isTop ? 'rank-row-top' : 'rank-row-bottom';
+      var pct = maxVal ? Math.max(4, Math.round((p[metric] / maxVal) * 100)) : 0;
+      var erText = p.er.toLocaleString('hu-HU', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + '%';
+      tr.innerHTML =
+        '<td>' + (i + 1) + '</td>' +
+        '<td><span class="plat-dot" style="background:' + p.color + '"></span>' + p.label + '</td>' +
+        '<td><span class="format-pill">' + p.format + '</span></td>' +
+        '<td class="rank-title">' + p.title + '</td>' +
+        '<td class="num">' + fmtNum(p.reach) + '</td>' +
+        '<td class="num">' + erText + '</td>' +
+        '<td class="num">' + fmtNum(p.interactions) + '</td>' +
+        '<td><span class="meter-track"><span class="meter-fill" style="width:' + pct + '%"></span></span></td>';
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderTopFlop() {
+    var metric = document.getElementById('rankMetric').value;
+    var platform = document.getElementById('rankPlatform').value;
+    var account = accountSelect.value;
+    var filtered = posts.filter(function(p) {
+      return (platform === 'all' || p.platform === platform) && (account === 'all' || p.account === account);
+    });
+    var sortedDesc = filtered.slice().sort(function(a, b) { return b[metric] - a[metric]; });
+    var sortedAsc = filtered.slice().sort(function(a, b) { return a[metric] - b[metric]; });
+    var maxVal = sortedDesc.length ? sortedDesc[0][metric] : 1;
+    renderRankTable('topTableBody', sortedDesc.slice(0, 8), metric, maxVal, true);
+    renderRankTable('bottomTableBody', sortedAsc.slice(0, Math.min(5, filtered.length)), metric, maxVal, false);
+  }
+
+  document.getElementById('rankMetric').addEventListener('change', renderTopFlop);
+  document.getElementById('rankPlatform').addEventListener('change', renderTopFlop);
+  renderTopFlop();
+</script>
+</body>
+</html>
